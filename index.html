@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Chain Reaction</title>
+  <meta name="description" content="One tap, one wave. Set off as many glowing orbs as you can in a single chain reaction.">
+  <meta name="theme-color" content="#06080d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ff8a3d' opacity='.35'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ffd9a8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css?v=0.7.0">
+</head>
+<body>
+  <canvas id="stage" tabindex="-1" role="application" aria-label="Playing field. Arrow keys aim, Enter releases your wave."></canvas>
+
+  <div id="hud" class="hud" inert>
+    <div class="goal">
+      <p id="goal-title" class="goal-title"></p>
+      <div class="goal-bar" aria-hidden="true"><i id="goal-fill"></i></div>
+      <p id="goal-orbs"></p>
+    </div>
+    <p id="score" class="score" aria-label="Score">0</p>
+    <div id="clicks" class="clicks" role="img"></div>
+    <button id="pause" class="icon-button" type="button" aria-label="Pause" aria-keyshortcuts="P">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
+    </button>
+    <div id="hint" class="hint">
+      <p id="hint-news" class="hint-news"></p>
+      <p id="hint-action"></p>
+    </div>
+    <dl class="chain">
+      <div><dt>Depth</dt><dd id="depth">0</dd></div>
+      <div class="in-rounds"><dt>Waves</dt><dd id="waves">0</dd></div>
+      <div class="in-endless"><dt>Time</dt><dd id="time">0:00</dd></div>
+    </dl>
+  </div>
+
+  <div id="scrim" class="scrim"></div>
+
+  <section id="menu" class="screen menu" aria-labelledby="menu-title" inert>
+    <div class="menu-body">
+      <h1 id="menu-title">Chain<br>Reaction</h1>
+      <p class="menu-line">One tap. One wave. See how far it goes.</p>
+      <div class="menu-actions">
+        <button id="play" class="primary" type="button" data-focus></button>
+        <button type="button" data-action="classic">Classic</button>
+        <button type="button" data-action="endless">Endless</button>
+        <button type="button" data-open="levels">Levels</button>
+      </div>
+      <div class="menu-links">
+        <button class="link" type="button" data-open="help">How to play</button>
+        <button class="link" type="button" data-open="records">Records</button>
+        <button class="link" type="button" data-open="settings">Settings</button>
+      </div>
+    </div>
+    <p id="version" class="version"></p>
+  </section>
+
+  <section id="levels" class="screen" aria-labelledby="levels-title" inert>
+    <div class="panel wide">
+      <h2 id="levels-title">Levels</h2>
+      <p class="note">Set off the target number of orbs with one wave to open the next level.</p>
+      <ol id="level-grid" class="level-grid"></ol>
+      <button type="button" data-back>Back</button>
+    </div>
+  </section>
+
+  <section id="help" class="screen" aria-labelledby="help-title" inert>
+    <div class="panel">
+      <h2 id="help-title">How to play</h2>
+      <p>You get one wave per round. Every orb it touches stops and sends out a wave of its own.</p>
+      <p>The first orbs are at depth 1, the orbs they set off are at depth 2, and so on. Each orb scores 10 points times its depth.</p>
+      <ul id="orb-list" class="orb-list"></ul>
+      <p><strong>Endless:</strong> orbs keep appearing, faster and faster, and you earn a new wave every <span id="recharge"></span> seconds. Orbs that arrive during a chain stay dim and sit it out. The run ends when the field is full.</p>
+      <p class="note keys">Keys: arrows to aim, Enter to release, P to pause, R to retry.</p>
+      <button type="button" data-back data-focus>Back</button>
+    </div>
+  </section>
+
+  <section id="records" class="screen" aria-labelledby="records-title" inert>
+    <div class="panel">
+      <h2 id="records-title">Records</h2>
+      <dl id="stats" class="stats"></dl>
+      <h3>Classic high scores</h3>
+      <div id="high-scores"></div>
+      <h3>Endless high scores</h3>
+      <div id="endless-scores"></div>
+      <button type="button" data-back data-focus>Back</button>
+    </div>
+  </section>
+
+  <section id="settings" class="screen" aria-labelledby="settings-title" inert>
+    <div class="panel">
+      <h2 id="settings-title">Settings</h2>
+      <label class="switch"><span>Sound</span><input id="sound" type="checkbox" role="switch"></label>
+      <label class="switch"><span>Screen shake</span><input id="shake" type="checkbox" role="switch"></label>
+      <button type="button" data-back data-focus>Back</button>
+    </div>
+  </section>
+
+  <section id="paused" class="screen" aria-labelledby="paused-title" inert>
+    <div class="panel">
+      <h2 id="paused-title">Paused</h2>
+      <div class="stack">
+        <button class="primary" type="button" data-action="resume" data-focus>Resume</button>
+        <button type="button" data-action="retry">Restart round</button>
+        <button type="button" data-open="settings">Settings</button>
+        <button type="button" data-action="menu">Main menu</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="result" class="screen result" aria-labelledby="result-title" inert>
+    <div class="panel">
+      <h2 id="result-title"></h2>
+      <p id="result-line" class="note"></p>
+      <p id="result-score" class="result-score"></p>
+      <p id="result-best" class="result-best"></p>
+      <dl id="result-stats" class="stats"></dl>
+      <div class="stack">
+        <button id="result-next" class="primary" type="button" data-action="next"></button>
+        <button id="result-retry" type="button" data-action="retry">Retry</button>
+        <button id="result-leave" type="button"></button>
+      </div>
+    </div>
+  </section>
+
+  <noscript><p class="no-script">Chain Reaction needs JavaScript.</p></noscript>
+
+  <script src="js/config.js?v=0.7.0"></script>
+  <script src="js/field.js?v=0.7.0"></script>
+  <script src="js/round.js?v=0.7.0"></script>
+  <script src="js/endless.js?v=0.7.0"></script>
+  <script src="js/store.js?v=0.7.0"></script>
+  <script src="js/effects.js?v=0.7.0"></script>
+  <script src="js/painter.js?v=0.7.0"></script>
+  <script src="js/sound.js?v=0.7.0"></script>
+  <script src="js/screens.js?v=0.7.0"></script>
+  <script src="js/hud.js?v=0.7.0"></script>
+  <script src="js/main.js?v=0.7.0"></script>
+</body>
+</html>

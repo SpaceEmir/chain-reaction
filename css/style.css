@@ -1,0 +1,719 @@
+:root {
+  --void: #06080d;
+  --panel: rgb(13 18 27 / 0.94);
+  --raised: rgb(34 44 60 / 0.75);
+  --raised-hover: rgb(52 66 88 / 0.9);
+  --line: rgb(170 200 240 / 0.2);
+  --text: #edf2f9;
+  --text-dim: #a9b6c9;
+  --wave: #ff9d52; /* the player's own wave */
+  --wave-deep: #ff5a1a;
+  --ink: #1d0b02;
+  --passed: #3df09a;
+  --edge: 1.25rem;
+  --safe-top: calc(var(--edge) + env(safe-area-inset-top, 0px));
+  --safe-right: calc(var(--edge) + env(safe-area-inset-right, 0px));
+  --safe-bottom: calc(var(--edge) + env(safe-area-inset-bottom, 0px));
+  --safe-left: calc(var(--edge) + env(safe-area-inset-left, 0px));
+  --move: 320ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--void);
+  color: var(--text);
+  font-family: "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none; /* keyboard aiming draws its own marker */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------- Buttons ---------- */
+
+button {
+  min-height: 2.875rem;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 160ms, border-color 160ms, box-shadow 160ms, transform 160ms;
+}
+
+button:hover {
+  background: var(--raised-hover);
+}
+
+button:active {
+  transform: scale(0.975);
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--wave);
+  outline-offset: 3px;
+}
+
+.primary {
+  border-color: transparent;
+  background: var(--wave);
+  color: var(--ink);
+  box-shadow: 0 0 1.75rem rgb(255 90 26 / 0.45);
+}
+
+.primary:hover {
+  background: #ffb57d;
+  box-shadow: 0 0 2.25rem rgb(255 90 26 / 0.65);
+}
+
+.link {
+  min-height: 2.75rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.link:hover {
+  background: none;
+  color: var(--text);
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.875rem;
+  padding: 0;
+}
+
+.icon-button svg {
+  width: 1.375rem;
+}
+
+/* ---------- During a round ---------- */
+
+.hud {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: 0 0 0.75rem var(--void), 0 0 0.25rem var(--void);
+  transition: opacity var(--move);
+}
+
+.hud.is-open {
+  opacity: 1;
+}
+
+.hud.is-open button {
+  pointer-events: auto;
+}
+
+.goal {
+  position: absolute;
+  top: var(--safe-top);
+  left: var(--safe-left);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.goal-bar {
+  width: clamp(5.5rem, 16vw, 9rem);
+  height: 0.3125rem;
+  margin: 0.375rem 0 0.25rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgb(170 200 240 / 0.2);
+}
+
+.goal-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--wave);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 240ms ease-out, background-color 240ms;
+}
+
+.hud.is-won .goal-bar i {
+  background: var(--passed);
+}
+
+.hud.is-won #goal-orbs {
+  color: var(--passed);
+}
+
+.hud.is-classic .goal-bar,
+.hud.is-endless .in-rounds,
+.hud:not(.is-endless) .in-endless,
+.hud:not(.is-endless) .clicks {
+  display: none;
+}
+
+/* A red glow around the screen while the field is nearly full */
+.hud::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 6rem rgb(255 31 46 / 0.55);
+  opacity: 0;
+  transition: opacity 500ms;
+}
+
+.hud.is-danger::after {
+  opacity: 1;
+}
+
+.hud.is-danger .goal-bar i {
+  background: #ff5a4d;
+}
+
+.hud.is-danger #goal-orbs {
+  color: #ff8a80;
+}
+
+/* Waves saved up in endless mode */
+.clicks {
+  position: absolute;
+  top: calc(var(--safe-top) + clamp(2.25rem, 6vw, 3.5rem));
+  left: 50%;
+  display: flex;
+  gap: 0.5rem;
+  transform: translateX(-50%);
+}
+
+.clicks i {
+  display: grid;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0.1875rem;
+  border-radius: 50%;
+  background: conic-gradient(var(--wave) calc(var(--share, 0) * 360deg), rgb(170 200 240 / 0.22) 0);
+}
+
+.clicks i::after {
+  content: "";
+  border-radius: 50%;
+  background: var(--void);
+}
+
+.clicks .is-ready {
+  box-shadow: 0 0 0.875rem rgb(255 90 26 / 0.75);
+}
+
+.clicks .is-ready::after {
+  background: var(--wave);
+}
+
+.score {
+  position: absolute;
+  top: calc(var(--safe-top) - 0.5rem);
+  left: 50%;
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  transform: translateX(-50%);
+}
+
+#pause {
+  position: absolute;
+  top: var(--safe-top);
+  right: var(--safe-right);
+}
+
+.hint {
+  position: absolute;
+  right: var(--edge);
+  bottom: max(16vh, 7rem);
+  left: var(--edge);
+  font-size: 1.125rem;
+  font-weight: 500;
+  text-align: center;
+  transition: opacity var(--move), transform var(--move);
+}
+
+.hint.is-gone {
+  opacity: 0;
+  transform: translateY(0.5rem);
+}
+
+.hint-news {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.hint-news:empty {
+  display: none;
+}
+
+.chain {
+  position: absolute;
+  bottom: var(--safe-bottom);
+  left: var(--safe-left);
+  display: flex;
+  gap: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  transition: opacity var(--move);
+}
+
+.chain.is-idle {
+  opacity: 0;
+}
+
+.chain dt {
+  color: var(--text-dim);
+  font-size: 0.875rem;
+}
+
+.chain dd {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* ---------- Menus ---------- */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--void);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--move);
+}
+
+.scrim[data-level="light"] {
+  opacity: 0.35;
+}
+
+/* Darkens the side with the text and leaves the chain visible on the other. */
+.scrim[data-level="menu"] {
+  background: linear-gradient(90deg, var(--void) 10%, rgb(6 8 13 / 0.75) 38%, transparent 68%);
+  opacity: 0.88;
+}
+
+.scrim[data-level="full"] {
+  opacity: 0.68;
+}
+
+.screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.75rem) scale(0.985);
+  transition: opacity 180ms ease-in, transform 180ms ease-in, visibility 0s 180ms;
+}
+
+.screen.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity var(--move) 80ms, transform var(--move) 80ms, visibility 0s;
+}
+
+.panel {
+  display: grid;
+  gap: 1rem;
+  width: min(26rem, 100%);
+  margin: auto;
+  padding: 1.75rem;
+  border: 1px solid var(--line);
+  border-radius: 1.125rem;
+  background: var(--panel);
+}
+
+.panel.wide {
+  width: min(38rem, 100%);
+}
+
+h2 {
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.note {
+  color: var(--text-dim);
+}
+
+.stack {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.menu {
+  align-content: center;
+  padding-left: max(var(--safe-left), 9vw);
+}
+
+.menu h1 {
+  font-size: clamp(3.5rem, 13vmin, 8rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 0.92;
+  text-shadow: 0 0 2.5rem rgb(255 90 26 / 0.55), 0 0 0.5rem rgb(255 157 82 / 0.35);
+}
+
+.menu-line {
+  margin: 1.25rem 0 2rem;
+  font-size: 1.1875rem;
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.menu-actions .primary {
+  min-width: 11rem;
+}
+
+.menu-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.75rem;
+  margin-top: 1.25rem;
+}
+
+.version {
+  position: absolute;
+  right: var(--safe-right);
+  bottom: var(--safe-bottom);
+  color: var(--text-dim);
+  font-size: 0.875rem;
+}
+
+/* ---------- Levels ---------- */
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.625rem;
+}
+
+.level-grid button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 100%;
+  min-height: 5.25rem;
+  padding: 0.375rem 0.125rem;
+  line-height: 1.25;
+}
+
+.level-grid strong {
+  font-size: 1.5rem;
+}
+
+.level-grid span {
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-grid .is-passed {
+  border-color: rgb(61 240 154 / 0.5);
+}
+
+.level-grid .is-passed .level-best {
+  color: var(--passed);
+}
+
+.level-grid .is-next {
+  border-color: var(--wave);
+  box-shadow: 0 0 1.25rem rgb(255 90 26 / 0.3);
+}
+
+.level-grid button:disabled {
+  background: rgb(34 44 60 / 0.3);
+  color: #8492a8;
+  cursor: default;
+  transform: none;
+}
+
+.level-grid button:disabled span {
+  color: inherit;
+}
+
+/* ---------- Lists, records and settings ---------- */
+
+.orb-list {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.orb-list li {
+  display: grid;
+  grid-template-columns: 2.75rem 4.25rem 1fr;
+  align-items: center;
+}
+
+.orb-list strong {
+  font-weight: 600;
+}
+
+.orb-list span {
+  color: var(--text-dim);
+}
+
+.stats {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.stats div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.stats dt {
+  color: var(--text-dim);
+}
+
+.stats dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-table th {
+  color: var(--text-dim);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.score-table th,
+.score-table td {
+  padding: 0.25rem 0;
+  text-align: right;
+}
+
+.score-table th:first-child,
+.score-table td:first-child {
+  text-align: left;
+}
+
+.score-table td:first-child {
+  font-weight: 700;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.switch input {
+  position: relative;
+  width: 3.25rem;
+  height: 1.875rem;
+  margin: 0;
+  border-radius: 1rem;
+  background: rgb(120 140 170 / 0.4);
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 180ms;
+}
+
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: 0.25rem;
+  left: 0.25rem;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 180ms ease-out;
+}
+
+.switch input:checked {
+  background: var(--wave-deep);
+}
+
+.switch input:checked::after {
+  transform: translateX(1.375rem);
+}
+
+/* ---------- Result ---------- */
+
+.result .panel {
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.result-score {
+  font-size: 4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-shadow: 0 0 2rem rgb(255 90 26 / 0.6);
+}
+
+.result.is-passed .result-score {
+  text-shadow: 0 0 2rem rgb(61 240 154 / 0.55);
+}
+
+.result-best {
+  color: var(--text-dim);
+}
+
+.result-best.is-new {
+  color: var(--wave);
+  font-weight: 600;
+}
+
+.result .stats {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.no-script {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+[hidden] {
+  display: none;
+}
+
+/* ---------- Small and special screens ---------- */
+
+@media (max-width: 30rem) {
+  .panel {
+    padding: 1.25rem;
+  }
+
+  .level-grid {
+    gap: 0.375rem;
+  }
+
+  .level-grid span {
+    font-size: 0.75rem;
+  }
+
+  .scrim[data-level="menu"] {
+    background: var(--void);
+    opacity: 0.5;
+  }
+
+  .menu-actions .primary {
+    width: 100%;
+  }
+
+  .menu-actions button:not(.primary) {
+    flex: 1;
+  }
+}
+
+/* Phones held sideways */
+@media (max-height: 30rem) {
+  .menu-line {
+    margin: 0.75rem 0 1rem;
+  }
+
+  .menu-links {
+    margin-top: 0.5rem;
+  }
+
+  .result-score {
+    font-size: 2.5rem;
+  }
+
+  .hint {
+    bottom: 4.5rem;
+  }
+}
+
+/* Touch screens have no keys to mention. */
+@media (hover: none) {
+  .keys {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen,
+  .screen.is-open {
+    transform: none;
+  }
+
+  button:active {
+    transform: none;
+  }
+}
